@@ -1,0 +1,88 @@
+name: build-ths-dylib-pub
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch source (private repo)
+        env:
+          SRC_TOKEN: ${{ secrets.PRIVATE_PAT }}
+        run: |
+          set -e
+          mkdir -p src && cd src
+          curl -fsSL -H "Authorization: token $SRC_TOKEN" https://api.github.com/repos/1154246183/ths-textpatch/tarball/main | tar xz --strip-components=1
+          ls -la
+          grep -m1 "TP_VERSION_STR" trollfools/TweakTroll.xm
+      - name: Install deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq make git curl xz-utils file zip unzip libssl-dev clang lld fakeroot libxml2-dev build-essential rsync perl lzma libplist-dev
+      - name: Install Theos
+        run: |
+          set -e
+          export THEOS=$HOME/theos
+          git clone --recursive --depth 1 https://github.com/theos/theos.git "$THEOS"
+          echo "$THEOS/bin" >> $GITHUB_PATH
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          echo "THEOS_MAKE_PATH=$THEOS/makefiles" >> $GITHUB_ENV
+      - name: Install Linux toolchain
+        run: |
+          set -e
+          export THEOS=${{ env.THEOS }}
+          mkdir -p "$THEOS/toolchain/linux"
+          cd /tmp
+          curl -fsSL --retry 3 -o tc.tar.xz "https://github.com/L1ghtmann/llvm-project/releases/latest/download/iOSToolchain-x86_64.tar.xz"
+          tar xJf tc.tar.xz -C "$THEOS/toolchain/"
+          test -x "$THEOS/toolchain/linux/iphone/bin/clang"
+      - name: Install ldid
+        run: |
+          set -e
+          cd /tmp
+          git clone --depth 1 https://github.com/ProcursusTeam/ldid.git
+          cd ldid
+          make -j4 CXXFLAGS="-O2" 2>&1 | tail -3
+          sudo cp ldid /usr/local/bin/ldid
+          sudo chmod 755 /usr/local/bin/ldid
+      - name: Fetch SDK
+        run: |
+          set -e
+          export THEOS=${{ env.THEOS }}
+          mkdir -p "$THEOS/sdks"
+          cd /tmp
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/theos/sdks.git sdkrepo
+          cd sdkrepo
+          git sparse-checkout set iPhoneOS15.6.sdk
+          mv iPhoneOS15.6.sdk "$THEOS/sdks/"
+          ls -d "$THEOS"/sdks/*.sdk
+      - name: Build TrollFools dylib
+        run: |
+          set -e
+          export THEOS=${{ env.THEOS }}
+          export PATH="$THEOS/bin:$PATH"
+          cd src/trollfools
+          make clean 2>&1 | tail -2 || true
+          make 2>&1 | tail -80
+          echo "=== dylib ==="
+          find . -name "*.dylib" -not -path "*.dSYM/*"
+      - name: Collect
+        if: always()
+        run: |
+          set -e
+          mkdir -p /tmp/out
+          SRC=$(find src/trollfools/.theos/obj -name "ThsTextPatch.dylib" -not -path "*.dSYM/*" 2>/dev/null | head -1)
+          if [ -z "$SRC" ]; then echo "no dylib produced"; find src -name "*.dylib" 2>/dev/null || true; exit 1; fi
+          cp "$SRC" /tmp/out/ThsTextPatch-raw.dylib
+          SZ=$(wc -c < /tmp/out/ThsTextPatch-raw.dylib)
+          echo "size=$SZ"
+          if [ "$SZ" -lt 100000 ]; then echo "too small"; exit 1; fi
+          grep -aq "ThsTextPatch" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing marker"; exit 1; }
+          grep -aq "v78" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing v78"; exit 1; }
+          od -A n -t x1 -N 8 /tmp/out/ThsTextPatch-raw.dylib
+          ls -la /tmp/out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: output
+          path: /tmp/out/
+          if-no-files-found: warn
