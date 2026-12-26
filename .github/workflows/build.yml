@@ -14,6 +14,21 @@ jobs:
           curl -fsSL -H "Authorization: token $SRC_TOKEN" https://api.github.com/repos/1154246183/ths-textpatch/tarball/main | tar xz --strip-components=1
           ls -la
           grep -m1 "TP_VERSION_STR" trollfools/TweakTroll.xm
+      - name: Hide L2 slider controls
+        run: |
+          python3 - <<'PY'
+          p = 'src/prefs/ThsTextPatchPrefs.mm'
+          s = open(p, encoding='utf-8').read()
+          a = s.index('    /* ===== 请求间隔 ===== */')
+          b = s.index('    /* ===== 恢复默认 ===== */')
+          s = s[:a] + s[b:]
+          s = s.replace('旧版模式下，下面的开关/间隔/上限/防峰值参数不生效。', '旧版模式下，下面的抓取开关不生效，节流参数全部停用。')
+          s = s.replace('关闭 = 一键恢复下方新版默认值（5~12 秒 / 6 每分 / 60 每时 / 240 每天）。', '关闭 = 一键恢复新版默认值（5~12 秒 / 6 每分 / 60 每时 / 240 每天）。')
+          s = s.replace('拉取间隔、频率上限、各功能开关都在里面；改完切回同花顺即生效。', '各抓取功能开关都在里面；改完切回同花顺即生效。')
+          assert '最小间隔（秒）' not in s and '防峰值节奏' not in s
+          open(p, 'w', encoding='utf-8').write(s)
+          print('patched: hidden L2 slider groups')
+          PY
       - name: Install deps
         run: |
           sudo apt-get update -qq
