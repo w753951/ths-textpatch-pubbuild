@@ -86,7 +86,7 @@ jobs:
           SZ=$(wc -c < /tmp/out/ThsTextPatch-raw.dylib); echo "dylib size=$SZ"
           [ "$SZ" -ge 100000 ] || { echo "dylib too small"; exit 1; }
           grep -aq "ThsTextPatch" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing marker"; exit 1; }
-          grep -aq "v80" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing v80"; exit 1; }
+          grep -aq "v81" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing v81"; exit 1; }
           grep -aq "TPApplyFetchConfig" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing TPApplyFetchConfig"; exit 1; }
           od -A n -t x1 -N 8 /tmp/out/ThsTextPatch-raw.dylib
           BDIR=$(find src/prefs/.theos -maxdepth 6 -name "ThsTextPatchPrefs.bundle" -type d 2>/dev/null | head -1)
