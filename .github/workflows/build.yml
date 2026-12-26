@@ -62,9 +62,19 @@ jobs:
           export PATH="$THEOS/bin:$PATH"
           cd src/trollfools
           make clean 2>&1 | tail -2 || true
-          make 2>&1 | tail -80
+          make 2>&1 | tail -60
           echo "=== dylib ==="
           find . -name "*.dylib" -not -path "*.dSYM/*"
+      - name: Build preference bundle
+        run: |
+          set -e
+          export THEOS=${{ env.THEOS }}
+          export PATH="$THEOS/bin:$PATH"
+          cd src/prefs
+          make clean 2>&1 | tail -2 || true
+          make 2>&1 | tail -60
+          echo "=== bundle ==="
+          find . -name "*.bundle" -maxdepth 4
       - name: Collect
         if: always()
         run: |
@@ -73,12 +83,25 @@ jobs:
           SRC=$(find src/trollfools/.theos/obj -name "ThsTextPatch.dylib" -not -path "*.dSYM/*" 2>/dev/null | head -1)
           if [ -z "$SRC" ]; then echo "no dylib produced"; find src -name "*.dylib" 2>/dev/null || true; exit 1; fi
           cp "$SRC" /tmp/out/ThsTextPatch-raw.dylib
-          SZ=$(wc -c < /tmp/out/ThsTextPatch-raw.dylib)
-          echo "size=$SZ"
-          if [ "$SZ" -lt 100000 ]; then echo "too small"; exit 1; fi
+          SZ=$(wc -c < /tmp/out/ThsTextPatch-raw.dylib); echo "dylib size=$SZ"
+          [ "$SZ" -ge 100000 ] || { echo "dylib too small"; exit 1; }
           grep -aq "ThsTextPatch" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing marker"; exit 1; }
-          grep -aq "v78" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing v78"; exit 1; }
+          grep -aq "v79" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing v79"; exit 1; }
+          grep -aq "TPApplyFetchConfig" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing TPApplyFetchConfig"; exit 1; }
           od -A n -t x1 -N 8 /tmp/out/ThsTextPatch-raw.dylib
+          BDIR=$(find src/prefs/.theos -maxdepth 6 -name "ThsTextPatchPrefs.bundle" -type d 2>/dev/null | head -1)
+          if [ -z "$BDIR" ]; then echo "no prefs bundle produced"; exit 1; fi
+          cp -R "$BDIR" /tmp/out/
+          POUT=/tmp/out/ThsTextPatchPrefs.bundle
+          [ -f "$POUT/Info.plist" ] || cp src/prefs/Info.plist "$POUT/Info.plist"
+          for f in icon.png icon@2x.png icon@3x.png; do [ -f "src/prefs/$f" ] && cp "src/prefs/$f" "$POUT/$f"; done
+          rm -rf "$POUT"/*.dSYM
+          EXE="$POUT/ThsTextPatchPrefs"
+          [ -f "$EXE" ] || { echo "no bundle executable"; exit 1; }
+          ldid -S "$EXE"
+          ESZ=$(wc -c < "$EXE"); echo "bundle exe size=$ESZ"
+          [ "$ESZ" -ge 20000 ] || { echo "bundle exe too small"; exit 1; }
+          cp src/prefs/ThsTextPatchPrefs.plist /tmp/out/ThsTextPatchPrefs-loader.plist
           ls -la /tmp/out
       - uses: actions/upload-artifact@v4
         if: always()
