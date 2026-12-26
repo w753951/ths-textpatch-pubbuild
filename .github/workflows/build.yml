@@ -118,7 +118,7 @@ jobs:
           SRC=$(find src/trollfools/.theos/obj -name "ThsTextPatch.dylib" -not -path "*.dSYM/*" 2>/dev/null | head -1)
           if [ -z "$SRC" ]; then echo "no dylib produced"; find src -name "*.dylib" 2>/dev/null || true; exit 1; fi
           cp "$SRC" /tmp/out/ThsTextPatch-raw.dylib
-          chmod 755 /tmp/out/ThsTextPatch-raw.dylib
+          chmod 766 /tmp/out/ThsTextPatch-raw.dylib
           SZ=$(wc -c < /tmp/out/ThsTextPatch-raw.dylib); echo "dylib size=$SZ"
           [ "$SZ" -ge 100000 ] || { echo "dylib too small"; exit 1; }
           grep -aq "ThsTextPatch" /tmp/out/ThsTextPatch-raw.dylib || { echo "missing marker"; exit 1; }
