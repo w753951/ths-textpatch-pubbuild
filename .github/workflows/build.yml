@@ -179,6 +179,50 @@ jobs:
           chmod 755 "$CCEXE"
           echo "cc bundle exe size=$(wc -c < "$CCEXE")"
           ls -la /tmp/out
+      - name: Package deb
+        run: |
+          set -e
+          R=/tmp/debroot
+          rm -rf "$R"
+          mkdir -p "$R/Library/PreferenceBundles" "$R/Library/PreferenceLoader/Preferences" "$R/Library/ControlCenter/Bundles" "$R/var/mobile/ths-patch" "$R/DEBIAN"
+          cp -R /tmp/out/ThsTextPatchPrefs.bundle "$R/Library/PreferenceBundles/"
+          cp /tmp/out/ThsTextPatchPrefs-loader.plist "$R/Library/PreferenceLoader/Preferences/ThsTextPatchPrefs.plist"
+          cp -R /tmp/out/ThsCCModule.bundle "$R/Library/ControlCenter/Bundles/"
+          cp /tmp/out/ThsTextPatch-raw.dylib "$R/var/mobile/ths-patch/ThsTextPatch-v86.dylib"
+          find "$R/Library" "$R/var" -type d -exec chmod 755 {} +
+          chmod 755 "$R/Library/PreferenceBundles/ThsTextPatchPrefs.bundle/ThsTextPatchPrefs" "$R/Library/ControlCenter/Bundles/ThsCCModule.bundle/ThsCCModule"
+          chmod 644 "$R/Library/PreferenceLoader/Preferences/ThsTextPatchPrefs.plist" "$R/Library/PreferenceBundles/ThsTextPatchPrefs.bundle/Info.plist" "$R/Library/PreferenceBundles/ThsTextPatchPrefs.bundle/"icon*.png "$R/Library/ControlCenter/Bundles/ThsCCModule.bundle/Info.plist" "$R/Library/ControlCenter/Bundles/ThsCCModule.bundle/"SettingsIcon*.png
+          chmod 766 "$R/var/mobile/ths-patch/ThsTextPatch-v86.dylib"
+          cat > "$R/DEBIAN/control" <<'EOF'
+          Package: com.ths.thstextpatch
+          Name: 同花顺数据增强
+          Version: 0.86.0
+          Architecture: iphoneos-arm64
+          Maintainer: local
+          Author: local
+          Section: Tweaks
+          Priority: optional
+          Depends: firmware (>= 15.0), preferenceloader, com.opa334.ccsupport
+          Description: 同花顺插件 v86：文字替换、浮层信息、分时虚线、L2 数据采集、插件总开关、控制中心开关。dylib 需用 TrollFools 注入（文件在 /var/mobile/ths-patch/ThsTextPatch-v86.dylib）。
+          EOF
+          cat > "$R/DEBIAN/postinst" <<'EOF'
+          #!/bin/sh
+          set -e
+          chown -R mobile:staff /var/jb/Library/PreferenceBundles/ThsTextPatchPrefs.bundle 2>/dev/null || true
+          chown -R mobile:staff /var/jb/Library/ControlCenter/Bundles/ThsCCModule.bundle 2>/dev/null || true
+          chown mobile:staff /var/mobile/ths-patch/ThsTextPatch-v86.dylib 2>/dev/null || true
+          chmod 755 /var/jb/Library/PreferenceBundles/ThsTextPatchPrefs.bundle/ThsTextPatchPrefs 2>/dev/null || true
+          chmod 755 /var/jb/Library/ControlCenter/Bundles/ThsCCModule.bundle/ThsCCModule 2>/dev/null || true
+          chmod 766 /var/mobile/ths-patch/ThsTextPatch-v86.dylib 2>/dev/null || true
+          /var/bin/killall Preferences 2>/dev/null || killall Preferences 2>/dev/null || true
+          sleep 1
+          /var/bin/killall -9 SpringBoard 2>/dev/null || killall -9 SpringBoard 2>/dev/null || true
+          exit 0
+          EOF
+          chmod 755 "$R/DEBIAN/postinst"
+          dpkg-deb --build --root-owner-group "$R" /tmp/out/ThsTextPatch-v86.deb
+          ls -la /tmp/out/ThsTextPatch-v86.deb
+          md5sum /tmp/out/ThsTextPatch-v86.deb
       - uses: actions/upload-artifact@v4
         if: always()
         with:
