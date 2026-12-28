@@ -189,9 +189,56 @@ jobs:
               [modeRow setProperty:@[@"high", @"mid", @"low"] forKey:@"values"];
               [modeRow setProperty:@[@"高（无限制）", @"中（均衡）", @"低（防封优先）"] forKey:@"titles"];
               [modeRow setProperty:@"low" forKey:@"default"];
-              [modeRow setButtonAction:@selector(openOptionPage:)];
+              [modeRow setButtonAction:@selector(openModePage:)];
               [sp addObject:modeRow];'''
           s = rep(s, OLD_UI, NEW_UI, 'prefs-mode-ui')
+
+          # 子页自己实现按钮方法：openOptionPage: 只存在于主面板（ThsTextPatchPrefsRoot）
+          s = rep(s, r'''@interface TPFetchSettingsController : PSListController
+          @end
+
+          @implementation TPFetchSettingsController
+
+          - (id)readPreferenceValue:(PSSpecifier *)spec {''', r'''@interface TPFetchSettingsController : PSListController
+          @end
+
+          static void TPOpenOptionPageFor(PSListController *parent, PSSpecifier *spec, NSString *title);
+
+          @implementation TPFetchSettingsController
+
+          - (void)openModePage:(PSSpecifier *)spec {
+              TPOpenOptionPageFor(self, spec, @"抓取档位");
+          }
+
+          - (id)readPreferenceValue:(PSSpecifier *)spec {''', 'prefs-mode-action')
+
+          s = rep(s, r'''    _specifiers = sp;
+              return _specifiers;
+          }
+
+          @end
+
+          /*
+           * ================= 多选开关页（特效）=================''', r'''    _specifiers = sp;
+              return _specifiers;
+          }
+
+          @end
+
+          static void TPOpenOptionPageFor(PSListController *parent, PSSpecifier *spec, NSString *title) {
+              TPOptionListController *vc = [[TPOptionListController alloc] init];
+              vc.tpValues  = [spec propertyForKey:@"values"];
+              vc.tpTitles  = [spec propertyForKey:@"titles"];
+              vc.tpSpec    = spec;
+              vc.tpParent  = parent;
+              vc.tpCurrent = [parent readPreferenceValue:spec];
+              vc.title     = title;
+              if (!vc.tpValues.count) return;
+              [parent.navigationController pushViewController:vc animated:YES];
+          }
+
+          /*
+           * ================= 多选开关页（特效）=================''', 'prefs-mode-helper-def')
 
           s = rep(s, r'''清空 ths-config.plist 的 fetch 段，全部回到新版默认值（旧版无限制模式会一并关闭）。''',
                   r'''清空 ths-config.plist 的 fetch 段，全部回到默认档（低档，防封优先）。''', 'prefs-reset-hint')
