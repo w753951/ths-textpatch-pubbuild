@@ -166,7 +166,7 @@ jobs:
               NSDictionary *curCfg = LoadMutableConfig();
               NSDictionary *curF = [curCfg[@"fetch"] isKindOfClass:[NSDictionary class]] ? curCfg[@"fetch"] : nil;
               NSString *curMode = [curF[@"mode"] isKindOfClass:[NSString class]] ? curF[@"mode"]
-                                : ((curF[@"legacy"] isKindOfClass:[NSNumber class]] && [curF[@"legacy"] boolValue]) ? @"high" : @"low");
+                                : (([curF[@"legacy"] isKindOfClass:[NSNumber class]] && [curF[@"legacy"] boolValue]) ? @"high" : @"low");
               NSString *curModeTitle = [curMode isEqualToString:@"high"] ? @"高（无限制）"
                                      : ([curMode isEqualToString:@"mid"] ? @"中（均衡）" : @"低（防封优先）");
 
