@@ -327,6 +327,19 @@ jobs:
                                @"batch": @(gTPFetchBatch), @"autoNav": @(gTPFetchAutoNav), @"hist": @(gTPFetchHist) },'''
           s = rep(s, OLD_STATUS, NEW_STATUS, 'tweak-status')
 
+          # v87 字体修复：AdaptLabel 只对 gStyle 里登记过样式的文案做字号/布局适配。
+          # 普通整串替换（如「条件单」→「忍」）不再放大字号，避免首页功能宫格等入口字体变形，
+          # 也避免放大后的字号随 cell 复用污染其它入口。
+          s = rep(s, r'''static void AdaptLabel(UILabel *l, NSString *orig, NSString *replaced) {
+              if (!l || orig.length == 0) return;
+
+              UIFont *f = l.font;''', r'''static void AdaptLabel(UILabel *l, NSString *orig, NSString *replaced) {
+              if (!l || orig.length == 0) return;
+              /* v87：只有样式表里登记过的文案才做字号/布局适配；普通替换保持原字号 */
+              if (![gStyle[replaced] isKindOfClass:[NSDictionary class]]) return;
+
+              UIFont *f = l.font;''', 'tweak-adapt-style-guard')
+
           open(p, 'w', encoding='utf-8').write(s)
           print('patched: dylib three-level mode')
           PY
